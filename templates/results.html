@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Job {{ job.id[:8] }} · Media Processing Pipeline</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="Media Processing Pipeline home">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>Media<span class="brand-light">Pipeline</span></span>
+      </a>
+      <a class="back-link" href="{{ url_for('index') }}">← Dashboard</a>
+    </header>
+    <main class="results-main">
+      <section class="result-hero">
+        {% if job.status == "completed" %}
+          <span class="result-check" aria-hidden="true">✓</span>
+          <p class="eyebrow">PIPELINE COMPLETE</p>
+          <h1>Your video is <span class="gradient-text">ready.</span></h1>
+          <p>Transcoding and thumbnail generation finished successfully.</p>
+        {% else %}
+          <span class="result-failed" aria-hidden="true">!</span>
+          <p class="eyebrow">JOB DID NOT COMPLETE</p>
+          <h1>Processing <span class="error-text">stopped.</span></h1>
+          <p>{{ error or "The job could not be completed." }}</p>
+          <a class="secondary-button retry-button" href="{{ url_for('index') }}">← Return to dashboard</a>
+        {% endif %}
+        <div class="job-reference">JOB ID <span>{{ job.id }}</span><span class="job-status {{ job.status }}">{{ job.status|capitalize }}</span></div>
+      </section>
+
+      {% if job.status == "completed" %}
+      <section class="results-grid">
+        <div class="panel thumbnail-panel">
+          <div class="panel-heading compact"><div><p class="eyebrow">GENERATED PREVIEW</p><h2>Video thumbnail</h2></div><span class="image-format">JPEG</span></div>
+          <img class="thumbnail-preview" src="{{ url_for('thumbnail_preview', job_id=job.id) }}" alt="Generated thumbnail from the uploaded video">
+          <a class="secondary-button full-button" href="{{ url_for('download', job_id=job.id, kind='thumbnail') }}">Download thumbnail <span aria-hidden="true">↓</span></a>
+        </div>
+
+        <div class="panel details-panel">
+          <div class="panel-heading compact"><div><p class="eyebrow">OUTPUT DETAILS</p><h2>Processing summary</h2></div></div>
+          <dl class="metadata-grid">
+            <div><dt>Output</dt><dd>MP4 · H.264{% if job.metadata.has_audio %} · AAC{% else %} · No audio{% endif %}</dd></div>
+            <div><dt>Duration</dt><dd>{{ "%.2f"|format(job.metadata.duration) }} sec</dd></div>
+            <div><dt>Original resolution</dt><dd>{{ job.metadata.width }} × {{ job.metadata.height }}</dd></div>
+            <div><dt>Output resolution</dt><dd>{{ job.output_metadata.width }} × {{ job.output_metadata.height }}</dd></div>
+            <div><dt>Thumbnail frame</dt><dd>{{ "%.2f"|format(job.timestamp) }} sec</dd></div>
+            <div><dt>Quality preset</dt><dd>{{ job.options.quality|capitalize }}{% if job.options.bitrate_kbps %} · {{ job.options.bitrate_kbps }} kbps{% endif %}</dd></div>
+          </dl>
+          <div class="size-comparison">
+            <div class="size-labels"><span>File size</span><span class="{% if job.size_reduction_percent >= 0 %}size-positive{% else %}size-negative{% endif %}">{% if job.size_reduction_percent >= 0 %}{{ job.size_reduction_percent }}% smaller{% else %}{{ (0 - job.size_reduction_percent)|round(1) }}% larger{% endif %}</span></div>
+            <div class="size-values"><span><small>Original</small><strong>{{ (job.metadata.file_size / (1024 * 1024))|round(2) }} MB</strong></span><span class="size-arrow" aria-hidden="true">→</span><span><small>Processed</small><strong>{{ (job.output_size / (1024 * 1024))|round(2) }} MB</strong></span></div>
+            <p>Actual file sizes are shown; re-encoding does not always reduce size.</p>
+          </div>
+          <a class="primary-button full-button download-video" href="{{ url_for('download', job_id=job.id, kind='video') }}">Download processed video <span aria-hidden="true">↓</span></a>
+        </div>
+      </section>
+      <p class="result-disclaimer">Results depend on the source video and selected settings. Processing is synchronous; this job completed before this page was shown.</p>
+      {% endif %}
+      <div class="result-footer-link"><a href="{{ url_for('index') }}">← Start another job</a></div>
+    </main>
+    <footer class="footer"><span>Media Processing Pipeline</span><span>Educational project · Not hardened for public production use</span></footer>
+  </div>
+</body>
+</html>

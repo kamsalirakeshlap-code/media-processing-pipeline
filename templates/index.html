@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Media Processing Pipeline</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body data-max-upload-bytes="{{ config.MAX_UPLOAD_BYTES }}">
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="Media Processing Pipeline home">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>Media<span class="brand-light">Pipeline</span></span>
+      </a>
+      <span class="session-label"><span class="status-dot"></span> Local session</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">UPLOAD · PROCESS · DOWNLOAD</p>
+          <h1>Make every video<br><span class="gradient-text">ready to share.</span></h1>
+          <p class="hero-description">A simple, private workspace to transcode videos, create thumbnails, and prepare vertical reels.</p>
+        </div>
+        <div class="hero-symbol" aria-hidden="true"><span>▶</span><i></i><b></b></div>
+      </section>
+
+      {% if error %}
+      <div class="notice notice-error" role="alert"><span aria-hidden="true">!</span><p>{{ error }}</p></div>
+      {% endif %}
+
+      <section class="workspace-grid" aria-label="Video processing workspace">
+        <form class="panel upload-panel" id="process-form" action="{{ url_for('process') }}" method="post" enctype="multipart/form-data">
+          <div class="panel-heading">
+            <div><p class="eyebrow">YOUR WORKSPACE</p><h2>New processing job</h2></div>
+            <span class="step-badge">01 <span>/ 03</span></span>
+          </div>
+
+          <label class="drop-zone" id="drop-zone" for="video-file">
+            <input id="video-file" name="video" type="file" accept=".mp4,.mov,.avi,.mkv,.webm,video/*" required>
+            <span class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5h14v-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <strong id="file-prompt">Drop your video here</strong>
+            <span class="drop-subtitle">or <span class="browse-link">browse files</span></span>
+            <span class="file-types">MP4 · MOV · AVI · MKV · WEBM</span>
+            <span class="selected-file" id="selected-file" aria-live="polite"></span>
+          </label>
+          <p class="field-hint">Maximum upload size: {{ max_upload_label }}. The file is checked with FFprobe before processing.</p>
+
+          <div class="form-section">
+            <div class="section-title"><span class="section-number">1</span><h3>Choose an output</h3></div>
+            <div class="choice-grid">
+              <label class="choice-card">
+                <input type="radio" name="mode" value="standard" checked>
+                <span class="choice-content"><span class="choice-icon">▣</span><strong>Web video</strong><small>MP4 · H.264 · AAC</small></span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="mode" value="reels">
+                <span class="choice-content"><span class="choice-icon vertical-icon">▯</span><strong>Vertical reel</strong><small>9:16 · 1080 × 1920</small></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="section-title"><span class="section-number">2</span><h3>Fine-tune settings</h3></div>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="quality">Quality preset</label>
+                <select id="quality" name="quality">
+                  <option value="high">High quality</option>
+                  <option value="balanced" selected>Balanced</option>
+                  <option value="small">Smaller file</option>
+                </select>
+              </div>
+              <div class="field" id="resolution-field">
+                <label for="resolution">Maximum resolution</label>
+                <select id="resolution" name="resolution">
+                  <option value="original" selected>Original</option>
+                  <option value="1080p">1080p</option>
+                  <option value="720p">720p</option>
+                  <option value="480p">480p</option>
+                </select>
+              </div>
+            </div>
+            <p class="field-hint" id="resolution-hint">Resolution is capped at your selection; smaller sources are not enlarged.</p>
+
+            <div class="reel-options" id="reel-options" hidden>
+              <div class="field">
+                <label for="reels-mode">Frame treatment</label>
+                <select id="reels-mode" name="reels_mode">
+                  <option value="fit" selected>Fit full frame with padding</option>
+                  <option value="crop">Crop to fill (center crop)</option>
+                </select>
+              </div>
+              <label class="checkbox-field">
+                <input type="checkbox" name="allow_upscale" id="allow-upscale">
+                <span><strong>Allow upscaling</strong><small>Enlarge low-resolution source frames to the target size.</small></span>
+              </label>
+              <p class="field-hint">Fit preserves the complete frame using black padding. Crop fills the vertical frame and may cut off the sides.</p>
+            </div>
+
+            <div class="settings-grid extra-settings">
+              <div class="field">
+                <label for="bitrate">Video bitrate <span class="optional">optional</span></label>
+                <div class="input-suffix"><input id="bitrate" name="bitrate_kbps" type="number" min="250" max="20000" step="50" placeholder="Use quality preset"><span>kbps</span></div>
+                <small>Overrides quality-based rate control. Range: 250–20,000 kbps.</small>
+              </div>
+              <div class="field">
+                <label for="thumbnail-timestamp">Thumbnail time <span class="optional">optional</span></label>
+                <div class="input-suffix"><input id="thumbnail-timestamp" name="thumbnail_timestamp" type="number" min="0" step="0.1" placeholder="Auto (near start)"><span>sec</span></div>
+                <small>Choose a frame before the video ends.</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="submit-area">
+            <button class="primary-button" id="submit-button" type="submit">
+              <span class="button-spinner" aria-hidden="true"></span>
+              <span id="submit-label">Start processing <span aria-hidden="true">→</span></span>
+            </button>
+            <p class="submit-note">Processing runs on this server. Keep this page open until it finishes.</p>
+            <div class="processing-message" id="processing-message" role="status" hidden>
+              <span class="loading-indicator" aria-hidden="true"></span> Uploading and processing your video. Larger files may take a few minutes.
+            </div>
+          </div>
+        </form>
+
+        <aside class="side-column">
+          <section class="panel info-panel">
+            <div class="panel-heading compact"><div><p class="eyebrow">THE PIPELINE</p><h2>One smooth flow</h2></div></div>
+            <ol class="pipeline-list">
+              <li><span class="pipeline-icon">↑</span><div><strong>Secure upload</strong><small>Unique filenames, size and format checks</small></div></li>
+              <li><span class="pipeline-icon">⌕</span><div><strong>Inspect & validate</strong><small>FFprobe checks video metadata</small></div></li>
+              <li><span class="pipeline-icon">⟳</span><div><strong>Transcode & optimize</strong><small>H.264 MP4 with your chosen settings</small></div></li>
+              <li><span class="pipeline-icon">▧</span><div><strong>Thumbnail & download</strong><small>Preview and save your finished files</small></div></li>
+            </ol>
+            <div class="privacy-note"><span aria-hidden="true">◇</span><p>Files are processed locally by this app. Uploaded originals are removed after each job.</p></div>
+          </section>
+          <section class="tip-card">
+            <span class="tip-icon" aria-hidden="true">✦</span>
+            <div><strong>Good to know</strong><p>Compression results depend on your source video and settings. Re-encoding can sometimes make a file larger.</p></div>
+          </section>
+        </aside>
+      </section>
+
+      <section class="history-section">
+        <div class="history-heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>Processing history</h2></div><span class="history-scope">This browser session</span></div>
+        {% if history %}
+          <div class="history-list">
+            {% for job in history %}
+            <a class="history-row" href="{{ url_for('results', job_id=job.id) }}">
+              <span class="history-file-icon" aria-hidden="true">▶</span>
+              <span class="history-job"><strong>Job {{ job.id[:8] }}</strong><small>{{ job.created_at }}</small></span>
+              <span class="history-status {{ job.status }}">{{ job.status|capitalize }}</span>
+              <span class="history-arrow" aria-hidden="true">→</span>
+            </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-history"><span aria-hidden="true">◷</span><p>Your completed and failed jobs will appear here.</p></div>
+        {% endif %}
+      </section>
+    </main>
+    <footer class="footer"><span>Media Processing Pipeline</span><span>Educational project · Not hardened for public production use</span></footer>
+  </div>
+</body>
+</html>
